@@ -142,7 +142,7 @@ export const getDataTool = {
   description: "Get specific data items by ID from a text namespace in Moorcheh",
   parameters: {
     namespace_name: z.string().describe("Name of the text namespace to read from"),
-    ids: z.array(z.string()).describe("Array of document IDs to retrieve"),
+    ids: z.array(z.string()).min(1).max(100).describe("Document IDs to retrieve. Same IDs used at upload. 1 to 100 IDs per request."),
   },
   handler: async ({ namespace_name, ids }) => {
     try {
@@ -177,18 +177,35 @@ export const getDataTool = {
 export const fetchTextDataTool = {
   name: "fetch-text-data",
   description:
-    "List text and summary chunks from a text-type namespace via GET /documents/fetch-text-data. Returns up to 100 items per request with statistics (text vs summary counts, source_counts). Only text namespaces are supported; not for vector namespaces. See Moorcheh API docs.",
+    "List text and summary chunks from a text-type namespace via GET /documents/fetch-text-data. Each page returns up to 100 items. When pagination.has_more is true, call again with pagination.next_token. Only text namespaces are supported. See Moorcheh API docs.",
   parameters: {
     namespace_name: z
       .string()
       .describe("Name of the text namespace (e.g. my-docs). Must be a text-type namespace."),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Page size. Default 100. Maximum 100."),
+    next_token: z
+      .string()
+      .optional()
+      .describe("Opaque cursor from the previous response pagination.next_token. Omit on the first page. Do not reuse a token from another namespace."),
   },
-  handler: async ({ namespace_name }) => {
+  handler: async ({ namespace_name, limit, next_token }) => {
     try {
-      const data = await makeApiRequest(
-        "GET",
-        `${API_ENDPOINTS.namespaces}/${namespace_name}/documents/fetch-text-data`
-      );
+      const params = new URLSearchParams();
+      if (limit !== undefined) {
+        params.set("limit", String(limit));
+      }
+      if (next_token) {
+        params.set("next_token", next_token);
+      }
+      const query = params.toString();
+      const url = `${API_ENDPOINTS.namespaces}/${namespace_name}/documents/fetch-text-data${query ? `?${query}` : ""}`;
+      const data = await makeApiRequest("GET", url);
 
       const resultText = `Fetched text data from namespace "${namespace_name}":\n${JSON.stringify(data, null, 2)}`;
 
