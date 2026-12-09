@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0]
+
+### Changed
+- Moved from MCP TypeScript SDK v1 (`@modelcontextprotocol/sdk` 1.25.2) to v2 (`@modelcontextprotocol/server` 2.5.0). The process now starts with `serveStdio`, so one server speaks both the 2025 protocol and the 2026-07-28 revision.
+- Requires Node.js 20 or newer (the v2 SDK requirement). Zod is now v4.
+- Resource reads return standard MCP `contents`. The previous `server.resource(uri, description, mimeType, handler)` call shape did not match the SDK.
+
+### Added
+- `fetch-text-data` now follows the public API cursor: optional `limit` (1–100) and `next_token` from `pagination.next_token`.
+- `answer` now accepts `structured_response` (`enabled`, optional `schema`, `tool_name`, `tool_description`) and surfaces `structured_data` when the API returns it. See [Generate AI Answer](https://docs.moorcheh.ai/api-reference/ai/generate).
+- `get-data` enforces the public API limit of 1–100 document IDs per request.
+
 ## [1.3.4]
 
 ### Added

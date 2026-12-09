@@ -38,7 +38,7 @@ All requests require an API key in the \`x-api-key\` header.
 
 ### Documents
 - **POST** \`/namespaces/{name}/documents\` - Upload text documents
-- **GET** \`/namespaces/{name}/documents/fetch-text-data\` - List text/summary chunks (max 100 per response; text namespaces only)
+- **GET** \`/namespaces/{name}/documents/fetch-text-data\` - List text/summary chunks (text namespaces only). Query: \`limit\` (1-100, default 100) and \`next_token\` from \`pagination.next_token\` when \`pagination.has_more\` is true
 - **POST** \`/namespaces/{name}/vectors\` - Upload vector data
 - **POST** \`/namespaces/{name}/documents/delete\` - Delete specific documents
 
@@ -49,7 +49,7 @@ All requests require an API key in the \`x-api-key\` header.
 
 ### Search & AI
 - **POST** \`/search\` - Search across namespaces
-- **POST** \`/answer\` - Get AI-generated answers
+- **POST** \`/answer\` - Get AI-generated answers. Optional \`structured_response\` (\`enabled\`, \`schema\`, \`tool_name\`, \`tool_description\`) returns \`structured_data\`
 
 ## Rate Limits
 API requests are subject to rate limiting based on your subscription tier.
