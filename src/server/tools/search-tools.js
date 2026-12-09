@@ -1,6 +1,31 @@
 import { z } from 'zod';
 import { makeApiRequest, API_ENDPOINTS } from '../config/api.js';
 
+const jsonSchemaLeaf = z.object({
+  type: z.string().optional(),
+  description: z.string().optional(),
+  enum: z.array(z.string()).optional(),
+  minimum: z.number().optional(),
+  maximum: z.number().optional(),
+  maxLength: z.number().optional(),
+});
+
+const jsonSchemaProperty = jsonSchemaLeaf.extend({
+  properties: z.record(z.string(), jsonSchemaLeaf).optional(),
+  required: z.array(z.string()).optional(),
+  items: jsonSchemaLeaf.extend({
+    properties: z.record(z.string(), jsonSchemaLeaf).optional(),
+    required: z.array(z.string()).optional(),
+  }).optional(),
+});
+
+const structuredOutputSchema = z.object({
+  type: z.string().optional().describe("Root JSON Schema type, typically 'object'."),
+  description: z.string().optional(),
+  properties: z.record(z.string(), jsonSchemaProperty).optional().describe("Map of snake_case property names to JSON Schema definitions."),
+  required: z.array(z.string()).optional().describe("Required property names."),
+});
+
 // Search tool
 export const searchTool = {
   name: "search",
@@ -206,8 +231,14 @@ export const answerTool = {
     header_prompt: z.string().optional().describe("Header prompt for AI answer generation. Custom instructions that define the AI's role, style, and behavior. Use this to create specialized assistants (e.g., technical support, friendly helper, formal advisor) or set specific guidelines for response generation."),
     footer_prompt: z.string().optional().describe("Footer prompt for AI answer generation. Additional instructions that are applied after the main response generation. Useful for formatting requirements, citation styles, or specific response patterns that should be consistently applied."),
     temperature: z.number().min(0).max(2.0).optional().describe("Temperature for AI answer generation. Controls the creativity and randomness of responses. Lower values (0.1-0.3) produce more focused, deterministic answers. Higher values (0.7-1.0) produce more creative, varied responses. Default is 0.7."),
+    structured_response: z.object({
+      enabled: z.boolean().describe("Must be true to receive structured_data. Allowed in both Search Mode and Direct AI Mode."),
+      schema: structuredOutputSchema.nullable().optional().describe("JSON Schema for structured_data. Omit or null to use Moorcheh's default schema (answer, confidence, sources, summary, topics, follow_up_questions). Prefer snake_case property names."),
+      tool_name: z.string().optional().describe("Internal tool name for structured output. Default: structured_response."),
+      tool_description: z.string().optional().describe("Description the model sees for the structured-output tool."),
+    }).optional().describe("When enabled, POST /answer also returns structured_data matching the schema. See https://docs.moorcheh.ai/api-reference/ai/generate"),
   },
-  handler: async ({ namespace, query, top_k = 10, type = 'text', threshold, kiosk_mode = false, ai_model, chat_history = [], header_prompt, footer_prompt, temperature = 0.7 }) => {
+  handler: async ({ namespace, query, top_k = 10, type = 'text', threshold, kiosk_mode = false, ai_model, chat_history = [], header_prompt, footer_prompt, temperature = 0.7, structured_response }) => {
     try {
       // Determine if this is Direct AI Mode (empty namespace) or Search Mode (with namespace)
       const isDirectAIMode = namespace === "";
@@ -234,6 +265,9 @@ export const answerTool = {
         if (temperature !== undefined) {
           requestBody.temperature = temperature;
         }
+        if (structured_response) {
+          requestBody.structured_response = structured_response;
+        }
       } else {
         // Search Mode: Allow all fields including search parameters
         requestBody.top_k = top_k;
@@ -258,13 +292,25 @@ export const answerTool = {
         if (temperature !== undefined) {
           requestBody.temperature = temperature;
         }
+        if (structured_response) {
+          requestBody.structured_response = structured_response;
+        }
       }
 
       const data = await makeApiRequest('POST', API_ENDPOINTS.answer, requestBody);
 
       const mode = isDirectAIMode ? "Direct AI Mode" : "Search Mode";
       const namespaceInfo = isDirectAIMode ? "no namespace (direct AI call)" : `namespace "${namespace}"`;
-      const resultText = `AI Answer (${mode}) for "${query}" using ${namespaceInfo}:\n\n${data.answer || data.response || JSON.stringify(data, null, 2)}`;
+      let resultText = `AI Answer (${mode}) for "${query}" using ${namespaceInfo}:\n\n${data.answer || data.response || JSON.stringify(data, null, 2)}`;
+      if (data.model) {
+        resultText += `\n\nModel: ${data.model}`;
+      }
+      if (data.context_count !== undefined) {
+        resultText += `\nContext chunks: ${data.context_count}`;
+      }
+      if (data.structured_data) {
+        resultText += `\n\nStructured data:\n${JSON.stringify(data.structured_data, null, 2)}`;
+      }
 
       return {
         content: [

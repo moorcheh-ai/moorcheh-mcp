@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { makeApiRequest, API_ENDPOINTS, uploadFile } from '../config/api.js';
 
+// Flat metadata values Moorcheh stores on documents and vectors
+const flatMetadataValue = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+]);
+
 // Upload text documents tool
 export const uploadTextTool = {
   name: "upload-text",
@@ -10,7 +18,7 @@ export const uploadTextTool = {
     documents: z.array(z.object({
       id: z.string().describe("Unique identifier for the document"),
       text: z.string().describe("Text content of the document"),
-      metadata: z.record(z.string(), z.any()).optional().describe("Optional metadata for the document. Will be flattened as top-level fields to match API format."),
+      metadata: z.record(z.string(), flatMetadataValue).optional().describe("Optional flat metadata for the document (string, number, boolean, or string array values). Flattened into top-level fields to match API format."),
     })).describe("Array of documents to upload"),
   },
   handler: async ({ namespace_name, documents }) => {
@@ -59,7 +67,7 @@ export const uploadVectorsTool = {
       id: z.string().describe("Unique identifier for the vector"),
       vector: z.array(z.number()).describe("Vector values"),
       text: z.string().optional().describe("Optional original text for the vector"),
-      metadata: z.record(z.string(), z.any()).optional().describe("Optional metadata for the vector. Will be flattened as top-level fields to match API format."),
+      metadata: z.record(z.string(), flatMetadataValue).optional().describe("Optional flat metadata for the vector (string, number, boolean, or string array values). Flattened into top-level fields to match API format."),
     })).describe("Array of vectors to upload"),
   },
   handler: async ({ namespace_name, vectors }) => {
@@ -142,7 +150,7 @@ export const getDataTool = {
   description: "Get specific data items by ID from a text namespace in Moorcheh",
   parameters: {
     namespace_name: z.string().describe("Name of the text namespace to read from"),
-    ids: z.array(z.string()).describe("Array of document IDs to retrieve"),
+    ids: z.array(z.string()).min(1).max(100).describe("Document IDs to retrieve. Same IDs used at upload. 1 to 100 IDs per request."),
   },
   handler: async ({ namespace_name, ids }) => {
     try {
@@ -177,18 +185,35 @@ export const getDataTool = {
 export const fetchTextDataTool = {
   name: "fetch-text-data",
   description:
-    "List text and summary chunks from a text-type namespace via GET /documents/fetch-text-data. Returns up to 100 items per request with statistics (text vs summary counts, source_counts). Only text namespaces are supported; not for vector namespaces. See Moorcheh API docs.",
+    "List text and summary chunks from a text-type namespace via GET /documents/fetch-text-data. Each page returns up to 100 items. When pagination.has_more is true, call again with pagination.next_token. Only text namespaces are supported. See Moorcheh API docs.",
   parameters: {
     namespace_name: z
       .string()
       .describe("Name of the text namespace (e.g. my-docs). Must be a text-type namespace."),
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(100)
+      .optional()
+      .describe("Page size. Default 100. Maximum 100."),
+    next_token: z
+      .string()
+      .optional()
+      .describe("Opaque cursor from the previous response pagination.next_token. Omit on the first page. Do not reuse a token from another namespace."),
   },
-  handler: async ({ namespace_name }) => {
+  handler: async ({ namespace_name, limit, next_token }) => {
     try {
-      const data = await makeApiRequest(
-        "GET",
-        `${API_ENDPOINTS.namespaces}/${namespace_name}/documents/fetch-text-data`
-      );
+      const params = new URLSearchParams();
+      if (limit !== undefined) {
+        params.set("limit", String(limit));
+      }
+      if (next_token) {
+        params.set("next_token", next_token);
+      }
+      const query = params.toString();
+      const url = `${API_ENDPOINTS.namespaces}/${namespace_name}/documents/fetch-text-data${query ? `?${query}` : ""}`;
+      const data = await makeApiRequest("GET", url);
 
       const resultText = `Fetched text data from namespace "${namespace_name}":\n${JSON.stringify(data, null, 2)}`;
 
@@ -216,10 +241,10 @@ export const fetchTextDataTool = {
 // Upload file tool
 export const uploadFileTool = {
   name: "upload-file",
-  description: "Upload a file to a text namespace using pre-signed URL flow. The tool requests an upload URL, uploads the file directly to storage, then the file is queued for processing and indexing.",
+  description: "Upload a file to a text namespace using the pre-signed URL flow (POST /upload-url, then PUT to storage). Files can be up to 5GB. The URL expires in 15 minutes. After upload the file is queued for processing and indexing.",
   parameters: {
     namespace_name: z.string().describe("Name of the text namespace to upload the file to"),
-    file_path: z.string().describe("Absolute path to the file to upload. Must be one of: .pdf, .docx, .xlsx, .json, .txt, .csv, .md"),
+    file_path: z.string().describe("Absolute path to the file to upload. Up to 5GB. Must be one of: .pdf, .docx, .xlsx, .json, .txt, .csv, .md"),
   },
   handler: async ({ namespace_name, file_path }) => {
     try {
