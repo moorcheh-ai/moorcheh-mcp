@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
+import { McpServer } from '@modelcontextprotocol/server';
+import { serveStdio } from '@modelcontextprotocol/server/stdio';
+import { z } from 'zod';
+import { readFileSync } from 'fs';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
 
 // Import tools
 import { listNamespacesTool, createNamespaceTool, deleteNamespaceTool } from './tools/namespace-tools.js';
@@ -35,214 +39,105 @@ import {
   aiAnswerSetupPrompt
 } from './utils/prompts.js';
 
-// Suppress stdout to prevent any non-MCP output
-const originalStdoutWrite = process.stdout.write;
-process.stdout.write = (chunk, encoding, callback) => {
-  // Only allow JSON-RPC messages to stdout
-  if (typeof chunk === 'string' && (chunk.trim().startsWith('{') || chunk.trim().startsWith('['))) {
-    return originalStdoutWrite.call(process.stdout, chunk, encoding, callback);
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const { version: SERVER_VERSION } = JSON.parse(
+  readFileSync(join(__dirname, '../../package.json'), 'utf8')
+);
+
+function registerTool(server, tool) {
+  const fields = tool.parameters ?? {};
+  const config = { description: tool.description };
+  if (Object.keys(fields).length > 0) {
+    config.inputSchema = z.object(fields);
   }
-  // Redirect everything else to stderr
-  process.stderr.write(chunk, encoding, callback);
-};
-
-// Create server instance
-const server = new McpServer({
-  name: "Moorcheh",
-  version: "1.0.0",
-});
-
-// ========== REGISTER RESOURCES ==========
-
-// Register all resources
-server.resource(
-  namespacesResource.uri,
-  namespacesResource.description,
-  namespacesResource.mimeType,
-  namespacesResource.handler
-);
-
-server.resource(
-  apiDocsResource.uri,
-  apiDocsResource.description,
-  apiDocsResource.mimeType,
-  apiDocsResource.handler
-);
-
-server.resource(
-  configHelpResource.uri,
-  configHelpResource.description,
-  configHelpResource.mimeType,
-  configHelpResource.handler
-);
-
-server.resource(
-  namespaceCreationGuideResource.uri,
-  namespaceCreationGuideResource.description,
-  namespaceCreationGuideResource.mimeType,
-  namespaceCreationGuideResource.handler
-);
-
-server.resource(
-  searchOptimizationGuideResource.uri,
-  searchOptimizationGuideResource.description,
-  searchOptimizationGuideResource.mimeType,
-  searchOptimizationGuideResource.handler
-);
-
-server.resource(
-  dataOrganizationGuideResource.uri,
-  dataOrganizationGuideResource.description,
-  dataOrganizationGuideResource.mimeType,
-  dataOrganizationGuideResource.handler
-);
-
-server.resource(
-  aiAnswerSetupGuideResource.uri,
-  aiAnswerSetupGuideResource.description,
-  aiAnswerSetupGuideResource.mimeType,
-  aiAnswerSetupGuideResource.handler
-);
-
-// ========== REGISTER TOOLS ==========
-
-// Register namespace tools
-server.tool(
-  listNamespacesTool.name,
-  listNamespacesTool.description,
-  listNamespacesTool.parameters,
-  listNamespacesTool.handler,
-);
-
-server.tool(
-  createNamespaceTool.name,
-  createNamespaceTool.description,
-  createNamespaceTool.parameters,
-  createNamespaceTool.handler,
-);
-
-server.tool(
-  deleteNamespaceTool.name,
-  deleteNamespaceTool.description,
-  deleteNamespaceTool.parameters,
-  deleteNamespaceTool.handler,
-);
-
-// Register data tools
-server.tool(
-  uploadTextTool.name,
-  uploadTextTool.description,
-  uploadTextTool.parameters,
-  uploadTextTool.handler,
-);
-
-server.tool(
-  uploadVectorsTool.name,
-  uploadVectorsTool.description,
-  uploadVectorsTool.parameters,
-  uploadVectorsTool.handler,
-);
-
-server.tool(
-  deleteDataTool.name,
-  deleteDataTool.description,
-  deleteDataTool.parameters,
-  deleteDataTool.handler,
-);
-
-server.tool(
-  getDataTool.name,
-  getDataTool.description,
-  getDataTool.parameters,
-  getDataTool.handler,
-);
-
-server.tool(
-  fetchTextDataTool.name,
-  fetchTextDataTool.description,
-  fetchTextDataTool.parameters,
-  fetchTextDataTool.handler,
-);
-
-server.tool(
-  uploadFileTool.name,
-  uploadFileTool.description,
-  uploadFileTool.parameters,
-  uploadFileTool.handler,
-);
-
-server.tool(
-  listFilesTool.name,
-  listFilesTool.description,
-  listFilesTool.parameters,
-  listFilesTool.handler,
-);
-
-server.tool(
-  deleteFileTool.name,
-  deleteFileTool.description,
-  deleteFileTool.parameters,
-  deleteFileTool.handler,
-);
-
-// Register search tools
-server.tool(
-  searchTool.name,
-  searchTool.description,
-  searchTool.parameters,
-  searchTool.handler,
-);
-
-server.tool(
-  answerTool.name,
-  answerTool.description,
-  answerTool.parameters,
-  answerTool.handler,
-);
-
-// ========== REGISTER PROMPTS ==========
-
-// Register search optimization prompt (new SDK signature)
-server.registerPrompt(
-  searchOptimizationPrompt.name,
-  {
-    title: 'Search Optimization',
-    description: searchOptimizationPrompt.description,
-    argsSchema: searchOptimizationPrompt.argsSchema,
-  },
-  async (args) => searchOptimizationPrompt.handler(args)
-);
-
-// Register data organization prompt
-server.registerPrompt(
-  dataOrganizationPrompt.name,
-  {
-    title: 'Data Organization',
-    description: dataOrganizationPrompt.description,
-    argsSchema: dataOrganizationPrompt.argsSchema,
-  },
-  async (args) => dataOrganizationPrompt.handler(args)
-);
-
-// Register AI answer setup prompt
-server.registerPrompt(
-  aiAnswerSetupPrompt.name,
-  {
-    title: 'AI Answer Setup',
-    description: aiAnswerSetupPrompt.description,
-    argsSchema: aiAnswerSetupPrompt.argsSchema,
-  },
-  async (args) => aiAnswerSetupPrompt.handler(args)
-);
-
-// Start the server
-async function main() {
-  const transport = new StdioServerTransport();
-  await server.connect(transport);
-  console.error("Server started");
+  server.registerTool(tool.name, config, tool.handler);
 }
 
-main().catch((error) => {
-  console.error("Fatal error in main():", error);
+function registerStaticResource(server, name, resource) {
+  server.registerResource(
+    name,
+    resource.uri,
+    {
+      description: resource.description,
+      mimeType: resource.mimeType,
+    },
+    async (uri) => ({
+      contents: [
+        {
+          uri: uri.href,
+          mimeType: resource.mimeType,
+          text: await resource.handler(),
+        },
+      ],
+    })
+  );
+}
+
+function createServer() {
+  const server = new McpServer({
+    name: 'Moorcheh',
+    version: SERVER_VERSION,
+  });
+
+  registerStaticResource(server, 'namespaces', namespacesResource);
+  registerStaticResource(server, 'api-docs', apiDocsResource);
+  registerStaticResource(server, 'config-help', configHelpResource);
+  registerStaticResource(server, 'namespace-creation-guide', namespaceCreationGuideResource);
+  registerStaticResource(server, 'search-optimization-guide', searchOptimizationGuideResource);
+  registerStaticResource(server, 'data-organization-guide', dataOrganizationGuideResource);
+  registerStaticResource(server, 'ai-answer-setup-guide', aiAnswerSetupGuideResource);
+
+  registerTool(server, listNamespacesTool);
+  registerTool(server, createNamespaceTool);
+  registerTool(server, deleteNamespaceTool);
+  registerTool(server, uploadTextTool);
+  registerTool(server, uploadVectorsTool);
+  registerTool(server, deleteDataTool);
+  registerTool(server, getDataTool);
+  registerTool(server, fetchTextDataTool);
+  registerTool(server, uploadFileTool);
+  registerTool(server, listFilesTool);
+  registerTool(server, deleteFileTool);
+  registerTool(server, searchTool);
+  registerTool(server, answerTool);
+
+  server.registerPrompt(
+    searchOptimizationPrompt.name,
+    {
+      title: 'Search Optimization',
+      description: searchOptimizationPrompt.description,
+      argsSchema: z.object(searchOptimizationPrompt.argsSchema),
+    },
+    async (args) => searchOptimizationPrompt.handler(args)
+  );
+
+  server.registerPrompt(
+    dataOrganizationPrompt.name,
+    {
+      title: 'Data Organization',
+      description: dataOrganizationPrompt.description,
+      argsSchema: z.object(dataOrganizationPrompt.argsSchema),
+    },
+    async (args) => dataOrganizationPrompt.handler(args)
+  );
+
+  server.registerPrompt(
+    aiAnswerSetupPrompt.name,
+    {
+      title: 'AI Answer Setup',
+      description: aiAnswerSetupPrompt.description,
+      argsSchema: z.object(aiAnswerSetupPrompt.argsSchema),
+    },
+    async (args) => aiAnswerSetupPrompt.handler(args)
+  );
+
+  return server;
+}
+
+try {
+  serveStdio(createServer);
+  console.error(`Moorcheh MCP server ${SERVER_VERSION} started`);
+} catch (error) {
+  console.error('Fatal error in main():', error);
   process.exit(1);
-}); 
+} 
