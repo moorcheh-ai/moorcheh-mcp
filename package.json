@@ -1,6 +1,6 @@
 {
   "name": "@moorchehai/mcp",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Moorcheh MCP Server for AI-powered search and answer operations",
   "main": "src/server/index.js",
   "type": "module",

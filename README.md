@@ -208,7 +208,7 @@ The Moorcheh MCP server provides tools for:
 ### Data Tools
 - **`upload-text`**: Upload text documents to a namespace
 - **`upload-vectors`**: Upload vector embeddings to a namespace
-- **`upload-file`**: Upload files to a text namespace via pre-signed URL (supported types: .pdf, .docx, .xlsx, .json, .txt, .csv, .md)
+- **`upload-file`**: Upload a file to a text namespace via pre-signed URL, up to 5GB (supported types: .pdf, .docx, .xlsx, .json, .txt, .csv, .md). See [Upload File](https://docs.moorcheh.ai/api-reference/files/upload-file-url).
 - **`list-files`**: List raw file objects in S3 storage for a namespace (`GET /list-files`; see [List Files](https://docs.moorcheh.ai/api-reference/files/list-files))
 - **`delete-file`**: Delete one or more raw files from S3 storage (`DELETE /delete-file` with `file_name` and/or `file_names`; see [Delete File](https://docs.moorcheh.ai/api-reference/files/delete-file))
 - **`fetch-text-data`**: List text and summary chunks from a text namespace (GET `/documents/fetch-text-data`). Each page returns up to 100 items. Pass `limit` and, when `pagination.has_more` is true, `next_token`. See [Fetch Text Data](https://docs.moorcheh.ai/api-reference/data/fetch-text-data).

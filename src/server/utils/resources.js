@@ -43,7 +43,7 @@ All requests require an API key in the \`x-api-key\` header.
 - **POST** \`/namespaces/{name}/documents/delete\` - Delete specific documents
 
 ### File storage (S3)
-- **POST** \`/namespaces/{name}/upload-url\` - Get pre-signed URL to upload a file
+- **POST** \`/namespaces/{name}/upload-url\` - Get a pre-signed PUT URL (expires in 15 minutes) to upload a file up to 5GB
 - **GET** \`/namespaces/{name}/list-files\` - List raw file objects in storage (file_name, size, last_modified)
 - **DELETE** \`/namespaces/{name}/delete-file\` - Delete one or more files from storage (JSON body: \`file_name\` and/or \`file_names\`)
 

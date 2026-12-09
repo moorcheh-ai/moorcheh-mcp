@@ -93,6 +93,10 @@ async function uploadFile(namespace_name, filePath) {
     // Check if file exists
     const stats = statSync(filePath);
     const fileSizeInMB = stats.size / (1024 * 1024);
+    const maxBytes = 5 * 1024 * 1024 * 1024;
+    if (stats.size > maxBytes) {
+      throw new Error(`File is ${fileSizeInMB.toFixed(2)} MB. The public upload limit is 5GB.`);
+    }
     
     // Check file extension
     const allowedExtensions = ['.pdf', '.docx', '.xlsx', '.json', '.txt', '.csv', '.md'];

@@ -233,10 +233,10 @@ export const fetchTextDataTool = {
 // Upload file tool
 export const uploadFileTool = {
   name: "upload-file",
-  description: "Upload a file to a text namespace using pre-signed URL flow. The tool requests an upload URL, uploads the file directly to storage, then the file is queued for processing and indexing.",
+  description: "Upload a file to a text namespace using the pre-signed URL flow (POST /upload-url, then PUT to storage). Files can be up to 5GB. The URL expires in 15 minutes. After upload the file is queued for processing and indexing.",
   parameters: {
     namespace_name: z.string().describe("Name of the text namespace to upload the file to"),
-    file_path: z.string().describe("Absolute path to the file to upload. Must be one of: .pdf, .docx, .xlsx, .json, .txt, .csv, .md"),
+    file_path: z.string().describe("Absolute path to the file to upload. Up to 5GB. Must be one of: .pdf, .docx, .xlsx, .json, .txt, .csv, .md"),
   },
   handler: async ({ namespace_name, file_path }) => {
     try {
