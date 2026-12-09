@@ -1,6 +1,31 @@
 import { z } from 'zod';
 import { makeApiRequest, API_ENDPOINTS } from '../config/api.js';
 
+const jsonSchemaLeaf = z.object({
+  type: z.string().optional(),
+  description: z.string().optional(),
+  enum: z.array(z.string()).optional(),
+  minimum: z.number().optional(),
+  maximum: z.number().optional(),
+  maxLength: z.number().optional(),
+});
+
+const jsonSchemaProperty = jsonSchemaLeaf.extend({
+  properties: z.record(z.string(), jsonSchemaLeaf).optional(),
+  required: z.array(z.string()).optional(),
+  items: jsonSchemaLeaf.extend({
+    properties: z.record(z.string(), jsonSchemaLeaf).optional(),
+    required: z.array(z.string()).optional(),
+  }).optional(),
+});
+
+const structuredOutputSchema = z.object({
+  type: z.string().optional().describe("Root JSON Schema type, typically 'object'."),
+  description: z.string().optional(),
+  properties: z.record(z.string(), jsonSchemaProperty).optional().describe("Map of snake_case property names to JSON Schema definitions."),
+  required: z.array(z.string()).optional().describe("Required property names."),
+});
+
 // Search tool
 export const searchTool = {
   name: "search",
@@ -208,7 +233,7 @@ export const answerTool = {
     temperature: z.number().min(0).max(2.0).optional().describe("Temperature for AI answer generation. Controls the creativity and randomness of responses. Lower values (0.1-0.3) produce more focused, deterministic answers. Higher values (0.7-1.0) produce more creative, varied responses. Default is 0.7."),
     structured_response: z.object({
       enabled: z.boolean().describe("Must be true to receive structured_data. Allowed in both Search Mode and Direct AI Mode."),
-      schema: z.record(z.string(), z.any()).nullable().optional().describe("JSON Schema for structured_data. Omit or null to use Moorcheh's default schema (answer, confidence, sources, summary, topics, follow_up_questions). Prefer snake_case property names."),
+      schema: structuredOutputSchema.nullable().optional().describe("JSON Schema for structured_data. Omit or null to use Moorcheh's default schema (answer, confidence, sources, summary, topics, follow_up_questions). Prefer snake_case property names."),
       tool_name: z.string().optional().describe("Internal tool name for structured output. Default: structured_response."),
       tool_description: z.string().optional().describe("Description the model sees for the structured-output tool."),
     }).optional().describe("When enabled, POST /answer also returns structured_data matching the schema. See https://docs.moorcheh.ai/api-reference/ai/generate"),
