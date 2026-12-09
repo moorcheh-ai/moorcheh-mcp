@@ -5,17 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [2.0.1]
-
-### Changed
-- `upload-file` follows the public pre-signed upload limit of 5GB (the old 10MB API Gateway cap does not apply). The upload URL still expires in 15 minutes. See [Upload File](https://docs.moorcheh.ai/api-reference/files/upload-file-url).
-
 ## [2.0.0]
 
 ### Changed
 - Moved from MCP TypeScript SDK v1 (`@modelcontextprotocol/sdk` 1.25.2) to v2 (`@modelcontextprotocol/server` 2.5.0). The process now starts with `serveStdio`, so one server speaks both the 2025 protocol and the 2026-07-28 revision.
 - Requires Node.js 20 or newer (the v2 SDK requirement). Zod is now v4.
 - Resource reads return standard MCP `contents`. The previous `server.resource(uri, description, mimeType, handler)` call shape did not match the SDK.
+- `upload-file` follows the public pre-signed upload limit of 5GB (the old 10MB API Gateway cap does not apply). The upload URL still expires in 15 minutes. See [Upload File](https://docs.moorcheh.ai/api-reference/files/upload-file-url).
 
 ### Added
 - `fetch-text-data` now follows the public API cursor: optional `limit` (1–100) and `next_token` from `pagination.next_token`.
