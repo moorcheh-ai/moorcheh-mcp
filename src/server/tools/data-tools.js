@@ -1,6 +1,14 @@
 import { z } from 'zod';
 import { makeApiRequest, API_ENDPOINTS, uploadFile } from '../config/api.js';
 
+// Flat metadata values Moorcheh stores on documents and vectors
+const flatMetadataValue = z.union([
+  z.string(),
+  z.number(),
+  z.boolean(),
+  z.array(z.string()),
+]);
+
 // Upload text documents tool
 export const uploadTextTool = {
   name: "upload-text",
@@ -10,7 +18,7 @@ export const uploadTextTool = {
     documents: z.array(z.object({
       id: z.string().describe("Unique identifier for the document"),
       text: z.string().describe("Text content of the document"),
-      metadata: z.record(z.string(), z.any()).optional().describe("Optional metadata for the document. Will be flattened as top-level fields to match API format."),
+      metadata: z.record(z.string(), flatMetadataValue).optional().describe("Optional flat metadata for the document (string, number, boolean, or string array values). Flattened into top-level fields to match API format."),
     })).describe("Array of documents to upload"),
   },
   handler: async ({ namespace_name, documents }) => {
@@ -59,7 +67,7 @@ export const uploadVectorsTool = {
       id: z.string().describe("Unique identifier for the vector"),
       vector: z.array(z.number()).describe("Vector values"),
       text: z.string().optional().describe("Optional original text for the vector"),
-      metadata: z.record(z.string(), z.any()).optional().describe("Optional metadata for the vector. Will be flattened as top-level fields to match API format."),
+      metadata: z.record(z.string(), flatMetadataValue).optional().describe("Optional flat metadata for the vector (string, number, boolean, or string array values). Flattened into top-level fields to match API format."),
     })).describe("Array of vectors to upload"),
   },
   handler: async ({ namespace_name, vectors }) => {
